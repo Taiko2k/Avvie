@@ -21,6 +21,7 @@ configure_file(
 avvie_sources = [
   '__init__.py',
   'main.py',
+  'generator.py',
   'res/image-crop.svg',
   'res/pinku.css',
 ]
