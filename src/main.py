@@ -28,6 +28,8 @@ import os
 import sys
 import math
 import subprocess
+from threading import Thread
+from . import generator
 import piexif
 import json
 import shutil
@@ -1277,6 +1279,13 @@ class Avvie:
         hb.pack_start(button)
         button.connect("clicked", self.open_file)
 
+        script = os.environ.get("AVVIE_GENERATOR")
+        if script:
+            generate_button = Gtk.Button.new_from_icon_name("image-x-generic-symbolic")
+            generate_button.set_tooltip_text(_("Generate image"))
+            generate_button.connect("clicked", self.generate_image, script)
+            hb.pack_start(generate_button)
+
         self.forward_button = Gtk.Button.new_from_icon_name("go-next-symbolic")
         self.forward_button.set_visible(False)
         self.back_button = Gtk.Button.new_from_icon_name("go-previous-symbolic")
@@ -1452,6 +1461,27 @@ class Avvie:
         if setting == "overwrite":
             self.quick_export_button.set_tooltip_text(_("Overwrite Image"))
             self.export_notification.set_body(_("Image file overwritten."))
+
+    def generate_image(self, button, script):
+        def finish(path, failed):
+            self.win.set_sensitive(True)
+            if failed:
+                dialog = Gtk.AlertDialog(message=_("Could not generate image."))
+                dialog.show(self.win)
+            elif path:
+                self.open_process([path])
+            return False
+
+        def worker():
+            try:
+                path = generator.generate(script)
+            except Exception:
+                GLib.idle_add(finish, None, True)
+            else:
+                GLib.idle_add(finish, path, False)
+
+        self.win.set_sensitive(False)
+        Thread(target=worker, daemon=True).start()
 
     def open_file(self, button):
         self.show_open_dialog()
